@@ -1,7 +1,7 @@
 // notematic — service worker (uso sin conexión)
 // Al cambiar cualquier archivo de la app, sube el número de versión de abajo
 // (notematic-v2, v3...) para que los móviles descarguen la versión nueva.
-const CACHE = 'notematic-v1';
+const CACHE = 'notematic-v2';
 const PRECACHE = [
   './',
   './index.html',
