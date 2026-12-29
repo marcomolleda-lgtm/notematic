@@ -526,24 +526,75 @@ button{font-family:inherit;border:none;background:none;cursor:pointer;color:inhe
 #camera-close{position:absolute;left:22px;top:50%;transform:translateY(-50%);width:44px;height:44px;color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;}
 
 
-/* ── NOTA DESTACADA ── */
-.note-card.featured{
-  position:relative;
+/* ── PANEL SUPERIOR: COMPRAS FIJA + NOTA DESTACADA ── */
+.top-notes{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
   margin:0 0 22px;
-  padding:18px 18px 16px;
-  background:rgba(232,224,207,0.6);
+}
+.note-card.top-note{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  min-height:148px;
+  aspect-ratio:1/1;
+  margin:0;
+  padding:16px 14px 14px;
   border:none;
   border-radius:var(--radius);
+  overflow:hidden;
+}
+.note-card.fixed-shopping{
+  background:rgba(204,218,232,0.72);
+  box-shadow:0 1px 3px rgba(73,96,122,0.28),0 6px 16px rgba(73,96,122,0.28);
+}
+.note-card.featured{
+  background:rgba(238,229,198,0.78);
   box-shadow:0 1px 3px rgba(112,103,81,0.30),0 6px 16px rgba(112,103,81,0.30);
 }
-.note-card.featured .note-title{padding-right:30px;}
-.note-card.featured .feat-pin-btn{
-  position:absolute;top:4px;right:4px;
-  width:44px;height:44px;
+.note-card.top-note .note-title{
+  flex-shrink:0;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  margin-bottom:7px;
+}
+.note-card.featured .note-title{padding-right:28px;}
+.note-card.top-note .note-body-row{flex:1;min-height:0;}
+.note-card.top-note .note-text-col{display:flex;flex-direction:column;min-height:0;}
+.note-card.top-note .note-preview{
+  font-size:15px;
+  line-height:1.42;
+  -webkit-line-clamp:4;
+  min-height:0;
+  margin-bottom:8px;
+}
+.note-card.top-note .note-date{flex-shrink:0;margin-top:auto;font-size:12.5px;}
+.note-card.top-note .note-thumb{display:none;}
+.note-card.top-note-empty{box-shadow:none;}
+.note-card.fixed-shopping.top-note-empty{
+  background:rgba(204,218,232,0.34);
+  border:1.5px dashed rgba(73,96,122,0.38);
+}
+.note-card.featured.top-note-empty{
+  background:rgba(238,229,198,0.36);
+  border:1.5px dashed rgba(128,113,72,0.38);
+}
+.top-note-empty .note-preview{color:var(--text-muted);}
+.note-card.featured .feat-pin-btn,.feat-pin-placeholder{
+  position:absolute;top:2px;right:2px;
+  width:40px;height:40px;
   display:flex;align-items:center;justify-content:center;
   color:var(--brand);
 }
-.feat-pin-btn svg,#editor-pin svg{width:20.4px;height:20.4px;display:block;}
+.feat-pin-placeholder{color:var(--text-muted);pointer-events:none;}
+.feat-pin-btn svg,.feat-pin-placeholder svg,#editor-pin svg{width:20.4px;height:20.4px;display:block;}
+@media (min-width:700px){
+  .note-card.top-note{aspect-ratio:auto;height:220px;}
+}
 #editor-body-wrap{position:relative;}
 #editor-pin{
   position:absolute;top:3px;right:20px;
@@ -732,7 +783,10 @@ html[data-theme="dark"]{
   --tab-shadow:rgba(0,0,0,.6); --tab-shadow-blue:rgba(0,0,0,.6);
 }
 html[data-theme="dark"] #topbar{background:#1f2836;}
-html[data-theme="dark"] .note-card.featured{background:#222b39;box-shadow:0 1px 3px rgba(0,0,0,.6),0 6px 16px rgba(0,0,0,.5);}
+html[data-theme="dark"] .note-card.fixed-shopping{background:#222b39;box-shadow:0 1px 3px rgba(0,0,0,.6),0 6px 16px rgba(0,0,0,.5);}
+html[data-theme="dark"] .note-card.featured{background:#37311f;box-shadow:0 1px 3px rgba(0,0,0,.6),0 6px 16px rgba(0,0,0,.5);}
+html[data-theme="dark"] .note-card.fixed-shopping.top-note-empty{background:rgba(34,43,57,.55);border-color:rgba(126,155,190,.38);box-shadow:none;}
+html[data-theme="dark"] .note-card.featured.top-note-empty{background:rgba(55,49,31,.55);border-color:rgba(190,170,105,.38);box-shadow:none;}
 html[data-theme="dark"] #toast{background:#ece9e2;color:#1c1b19;}
 html[data-theme="dark"] #toast button{color:#2658a1;}
 html[data-theme="dark"] .modal-overlay{background:rgba(0,0,0,.55);}
@@ -1037,6 +1091,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     /* pantalla principal y barras */
     "Todas":"All","Nueva nota":"New note","Carpetas":"Folders","Menú":"Menu","Volver":"Back",
     "Nota destacada":"Pinned note","Destacar nota":"Pin note","Quitar de destacada":"Unpin note","Destacar esta nota":"Pin this note",
+    "Compras":"Shopping","Pulsa para crearla.":"Tap to create it.","Abre una nota y pulsa la chincheta para fijarla aquí.":"Open a note and tap the pin to fix it here.",
     "Título de la nota":"Note title","Escribe aquí...":"Write here...","Carpeta 1":"Folder 1",
     "No hay notas en esta carpeta todavía. Pulsa + para crear la primera.":"No notes in this folder yet. Tap + to create the first one.",
     "Sin título":"Untitled","Leer más":"Read more"," (copia)":" (copy)","Reproducir":"Play",
@@ -1239,6 +1294,8 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
       folders: defaultFolders,
       notes: [],
       trash: [],
+      fixedShoppingId: null,
+      fixedShoppingInitialized: false,
       currentFolderId: defaultFolders[0].id
     };
   }
@@ -1292,14 +1349,66 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
   function hasFeaturedNote(){
     return !!data.featuredId && data.notes.some(function(n){ return n.id === data.featuredId; });
   }
+  function normalizedNoteTitle(note){
+    return ((note && note.title) || "").trim().toLowerCase();
+  }
+  function isShoppingTitle(note){
+    var title = normalizedNoteTitle(note);
+    return title === "compras" || title === "shopping";
+  }
+  function getFixedShoppingNote(){
+    if(!data || !data.fixedShoppingId || !Array.isArray(data.notes)) return null;
+    return data.notes.find(function(n){ return n.id === data.fixedShoppingId; }) || null;
+  }
+  function ensureFixedShoppingNote(){
+    if(!data || !Array.isArray(data.notes)) return null;
+    var changed = false;
+    var fixed = getFixedShoppingNote();
+    // Migración al estrenar el panel: la nota actual titulada «Compras»
+    // pasa a ser la fija de la izquierda. Si era también la destacada,
+    // deja libre el hueco de la derecha para otra nota.
+    if(!fixed && !data.fixedShoppingInitialized){
+      var candidates = data.notes.filter(isShoppingTitle);
+      candidates.sort(function(a,b){
+        var aFeatured = a.id === data.featuredId ? 1 : 0;
+        var bFeatured = b.id === data.featuredId ? 1 : 0;
+        if(aFeatured !== bFeatured) return bFeatured - aFeatured;
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
+      });
+      fixed = candidates[0] || null;
+      data.fixedShoppingId = fixed ? fixed.id : null;
+      data.fixedShoppingInitialized = true;
+      changed = true;
+    }
+    if(fixed && data.featuredId === fixed.id){
+      data.featuredId = null;
+      changed = true;
+    }
+    if(changed) saveData();
+    return fixed;
+  }
+  function adoptShoppingNoteIfNeeded(note){
+    if(note && isShoppingTitle(note) && !getFixedShoppingNote()){
+      data.fixedShoppingId = note.id;
+      data.fixedShoppingInitialized = true;
+      if(data.featuredId === note.id) data.featuredId = null;
+      return true;
+    }
+    return false;
+  }
+  function isFixedShoppingNow(){
+    return !!editingNoteId && data.fixedShoppingId === editingNoteId;
+  }
   function isFeaturedNow(){
     return pendingFeature !== null ? pendingFeature : (!!editingNoteId && data.featuredId === editingNoteId);
   }
   function updateEditorPin(){
     var btn = document.getElementById("editor-pin");
     var f = isFeaturedNow();
-    // Se ve en esta nota si ella es la destacada o si no hay ninguna destacada.
-    var vis = f || !hasFeaturedNote();
+    // Compras ya ocupa siempre el hueco fijo de la izquierda, así que no
+    // lleva chincheta. En las demás notas, la chincheta se ve si ella es
+    // la destacada o si no hay ninguna destacada.
+    var vis = !isFixedShoppingNow() && (f || !hasFeaturedNote());
     btn.classList.toggle("hidden", !vis);
     titleInput.classList.toggle("has-pin", vis);
     if(!vis) return;
@@ -1307,6 +1416,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     btn.setAttribute("aria-label", T(f ? "Quitar de destacada" : "Destacar esta nota"));
   }
   function setFeaturedNow(want){
+    if(want && isFixedShoppingNow()) return;
     if(editingNoteId){
       if(want) data.featuredId = editingNoteId;
       else if(data.featuredId === editingNoteId) data.featuredId = null;
@@ -1330,6 +1440,44 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     t.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 7500);
+  }
+  function openFixedShoppingPlaceholder(){
+    var entry = null;
+    if(Array.isArray(data.trash)){
+      entry = data.trash.find(function(e){
+        return e && e.note && (e.note.id === data.fixedShoppingId || isShoppingTitle(e.note));
+      }) || null;
+    }
+    if(entry){
+      var restored = entry.note;
+      restoreTrashEntries([entry]);
+      data.fixedShoppingId = restored.id;
+      data.fixedShoppingInitialized = true;
+      if(data.featuredId === restored.id) data.featuredId = null;
+      saveData();
+      renderList();
+      openEditor(restored.id);
+      return;
+    }
+    var folder = currentFolder();
+    var targetFolder = folder.isAll
+      ? (data.folders.find(function(f){ return !f.isAll; }) || folder)
+      : folder;
+    var now = Date.now();
+    var note = {
+      id: uid(),
+      folderId: targetFolder.id,
+      title: T("Compras"),
+      body: "",
+      bodyHtml: "",
+      createdAt: now,
+      updatedAt: now
+    };
+    data.notes.push(note);
+    data.fixedShoppingId = note.id;
+    data.fixedShoppingInitialized = true;
+    saveData();
+    openEditor(note.id);
   }
   function unfeatureFromList(id){
     data.featuredId = null;
@@ -1387,64 +1535,105 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
   var folderCountEl = document.getElementById("folder-count");
   var notesListEl = document.getElementById("notes-list");
 
+  function createNoteCard(note, kind){
+    var isTop = kind === "shopping" || kind === "featured";
+    var isFeat = kind === "featured";
+    var card = document.createElement("div");
+    card.className = "note-card" + (isTop ? " top-note" : "") +
+      (kind === "shopping" ? " fixed-shopping" : isFeat ? " featured" : "");
+    var title = note.title && note.title.trim() ? note.title : T("Sin título");
+    var rawPreview = (note.body || "").trim();
+    var flatPreview = rawPreview.replace(/\s+/g, " ");
+    var CHAR_LIMIT = isTop ? 96 : 118;
+    var isLong = flatPreview.length > CHAR_LIMIT;
+    var previewHtml;
+    if(isLong){
+      var cut = flatPreview.slice(0, CHAR_LIMIT);
+      var lastSpace = cut.lastIndexOf(" ");
+      if(lastSpace > 45) cut = cut.slice(0, lastSpace);
+      previewHtml = escapeHtml(cut) + '… <span class="read-more">' + T("Leer más") + '</span>';
+    } else {
+      previewHtml = escapeHtml(flatPreview);
+    }
+    var thumbMatch = !isTop && note.bodyHtml ? note.bodyHtml.match(/<img[^>]+src="([^"]+)"/i) : null;
+    var thumbHtml = thumbMatch ? '<div class="note-thumb" style="background-image:url(\'' + thumbMatch[1] + '\')"></div>' : "";
+    card.innerHTML =
+      (isFeat ? '<button type="button" class="feat-pin-btn" aria-label="' + T("Quitar de destacada") + '">' + pinSvg(false) + '</button>' : '') +
+      '<div class="note-title">' + escapeHtml(title) + '</div>' +
+      '<div class="note-body-row">' +
+        '<div class="note-text-col">' +
+          '<div class="note-preview">' + previewHtml + '</div>' +
+          '<div class="note-date">' + formatDate(note.updatedAt) + '</div>' +
+        '</div>' +
+        thumbHtml +
+      '</div>';
+    if(isFeat){
+      card.querySelector(".feat-pin-btn").addEventListener("click", function(e){
+        e.stopPropagation();
+        unfeatureFromList(note.id);
+      });
+    }
+    card.addEventListener("click", function(){
+      if(window.__onlyNotesSuppressClick) return;
+      openEditor(note.id);
+    });
+    return card;
+  }
+
+  function createTopPlaceholder(kind){
+    var isShopping = kind === "shopping";
+    var card = document.createElement("div");
+    card.className = "note-card top-note top-note-empty " + (isShopping ? "fixed-shopping" : "featured");
+    card.setAttribute("aria-label", T(isShopping ? "Compras" : "Nota destacada"));
+    card.innerHTML =
+      (!isShopping ? '<span class="feat-pin-placeholder" aria-hidden="true">' + pinSvg(true) + '</span>' : '') +
+      '<div class="note-title">' + escapeHtml(T(isShopping ? "Compras" : "Nota destacada")) + '</div>' +
+      '<div class="note-body-row"><div class="note-text-col">' +
+        '<div class="note-preview">' + escapeHtml(T(isShopping
+          ? "Pulsa para crearla."
+          : "Abre una nota y pulsa la chincheta para fijarla aquí.")) + '</div>' +
+        '<div class="note-date"></div>' +
+      '</div></div>';
+    card.addEventListener("click", function(){
+      if(window.__onlyNotesSuppressClick) return;
+      if(isShopping) openFixedShoppingPlaceholder();
+      else showToast(T("Abre una nota y pulsa la chincheta para fijarla aquí."));
+    });
+    return card;
+  }
+
   function renderList(){
     var folder = currentFolder();
-    var notes = notesInFolder(folder);
-    // Nota destacada: una sola, visible arriba en todas las carpetas.
+    var folderNotes = notesInFolder(folder);
+    var notes = folderNotes.slice();
+    // Panel superior, visible arriba en todas las carpetas: a la izquierda
+    // Compras, fija y sin chincheta; a la derecha, la nota destacada.
+    var shoppingNote = ensureFixedShoppingNote();
     var featuredNote = data.featuredId ? data.notes.find(function(n){ return n.id === data.featuredId; }) : null;
-    if(featuredNote) notes = notes.filter(function(n){ return n.id !== featuredNote.id; });
+    if(featuredNote && shoppingNote && featuredNote.id === shoppingNote.id) featuredNote = null;
+    notes = notes.filter(function(n){
+      return (!shoppingNote || n.id !== shoppingNote.id) &&
+             (!featuredNote || n.id !== featuredNote.id);
+    });
     folderNameEl.textContent = FN(folder.name, folder.isAll);
-    folderCountEl.textContent = notes.length + (featuredNote ? 1 : 0);
+    folderCountEl.textContent = notes.length + (shoppingNote ? 1 : 0) + (featuredNote ? 1 : 0);
 
     notesListEl.innerHTML = "";
-    if(notes.length === 0 && !featuredNote){
+    var topNotes = document.createElement("div");
+    topNotes.className = "top-notes";
+    topNotes.appendChild(shoppingNote ? createNoteCard(shoppingNote, "shopping") : createTopPlaceholder("shopping"));
+    topNotes.appendChild(featuredNote ? createNoteCard(featuredNote, "featured") : createTopPlaceholder("featured"));
+    notesListEl.appendChild(topNotes);
+
+    if(folderNotes.length === 0){
       var empty = document.createElement("div");
       empty.id = "empty-state";
       empty.textContent = T("No hay notas en esta carpeta todavía. Pulsa + para crear la primera.");
       notesListEl.appendChild(empty);
-      return;
     }
-    (featuredNote ? [featuredNote] : []).concat(notes).forEach(function(note, idx){
-      var isFeat = !!featuredNote && idx === 0;
-      var card = document.createElement("div");
-      card.className = "note-card" + (isFeat ? " featured" : "");
-      var title = note.title && note.title.trim() ? note.title : T("Sin título");
-      var rawPreview = (note.body || "").trim();
-      var flatPreview = rawPreview.replace(/\s+/g, " ");
-      var CHAR_LIMIT = 118;
-      var isLong = flatPreview.length > CHAR_LIMIT;
-      var previewHtml;
-      if(isLong){
-        var cut = flatPreview.slice(0, CHAR_LIMIT);
-        var lastSpace = cut.lastIndexOf(" ");
-        if(lastSpace > 60) cut = cut.slice(0, lastSpace);
-        previewHtml = escapeHtml(cut) + '… <span class="read-more">' + T("Leer más") + '</span>';
-      } else {
-        previewHtml = escapeHtml(flatPreview);
-      }
-      var thumbMatch = note.bodyHtml ? note.bodyHtml.match(/<img[^>]+src="([^"]+)"/i) : null;
-      var thumbHtml = thumbMatch ? '<div class="note-thumb" style="background-image:url(\'' + thumbMatch[1] + '\')"></div>' : "";
-      card.innerHTML =
-        (isFeat ? '<button class="feat-pin-btn" aria-label="' + T("Quitar de destacada") + '">' + pinSvg(false) + '</button>' : '') +
-        '<div class="note-title">' + escapeHtml(title) + '</div>' +
-        '<div class="note-body-row">' +
-          '<div class="note-text-col">' +
-            '<div class="note-preview">' + previewHtml + '</div>' +
-            '<div class="note-date">' + formatDate(note.updatedAt) + '</div>' +
-          '</div>' +
-          thumbHtml +
-        '</div>';
-      if(isFeat){
-        card.querySelector(".feat-pin-btn").addEventListener("click", function(e){
-          e.stopPropagation();
-          unfeatureFromList(note.id);
-        });
-      }
-      card.addEventListener("click", function(){
-        if(window.__onlyNotesSuppressClick) return;
-        openEditor(note.id);
-      });
-      notesListEl.appendChild(card);
+
+    notes.forEach(function(note){
+      notesListEl.appendChild(createNoteCard(note, null));
     });
 
     // Fijar el tamaño real (cuadrado) de las miniaturas: se mide la altura
@@ -1452,7 +1641,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     // como ancho y alto de su miniatura, ya que depender solo de CSS
     // (aspect-ratio + stretch de flexbox) no daba un resultado fiable.
     requestAnimationFrame(function(){
-      var thumbs = notesListEl.querySelectorAll(".note-thumb");
+      var thumbs = notesListEl.querySelectorAll(".note-card:not(.top-note) .note-thumb");
       for(var i = 0; i < thumbs.length; i++){
         var thumb = thumbs[i];
         var textCol = thumb.previousElementSibling;
@@ -3868,6 +4057,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     if(pendingFeature === true) data.featuredId = editingNoteId;
     else if(pendingFeature === false && data.featuredId === editingNoteId) data.featuredId = null;
     pendingFeature = null;
+    adoptShoppingNoteIfNeeded(data.notes.find(function(n){ return n.id === editingNoteId; }));
     // Con T("Mover a..."), tras guardar se abre la lista de la carpeta elegida;
     // con Guardar normal se vuelve a la lista donde estábamos.
     if(showFolder) data.currentFolderId = folderId;
@@ -4116,8 +4306,10 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     } else {
       addMenuOption(T("Guardar"), saveDirect);
       addMenuOption(T("Mover a..."), openMovePick);
-      var isFeatNow = isFeaturedNow();
-      addMenuOption(T(isFeatNow ? "Nota destacada" : "Destacar nota"), function(){ setFeaturedNow(!isFeatNow); });
+      if(!isFixedShoppingNow()){
+        var isFeatNow = isFeaturedNow();
+        addMenuOption(T(isFeatNow ? "Nota destacada" : "Destacar nota"), function(){ setFeaturedNow(!isFeatNow); });
+      }
       addMenuOption(T("No guardar cambios"), closeEditorToList);
       addMenuOption(T("Grabar con la grabadora del móvil"), recordWithSystemApp);
       addMenuOption(T("Compartir"), shareCurrentNote);
@@ -4251,7 +4443,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
           data.folders.push({id: newId, name: f.name, isAll: false});
         });
         parsed.notes.forEach(function(n){
-          data.notes.push({
+          var importedNote = {
             id: uid(),
             folderId: idMap[n.folderId] || getAllFolder().id,
             title: n.title || "",
@@ -4259,7 +4451,9 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
             bodyHtml: n.bodyHtml || "",
             createdAt: n.createdAt || Date.now(),
             updatedAt: n.updatedAt || Date.now()
-          });
+          };
+          data.notes.push(importedNote);
+          adoptShoppingNoteIfNeeded(importedNote);
         });
         saveData();
         renderList();
@@ -4291,14 +4485,16 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
       var title = (lines[0] || file.name.replace(/\.[^.]+$/, "")).trim();
       var body = lines.slice(1).join("\n").replace(/^\s*\n/, "");
       var now = Date.now();
-      data.notes.push({
+      var importedNote = {
         id: uid(),
         folderId: currentFolder().id,
         title: title,
         body: body,
         createdAt: now,
         updatedAt: now
-      });
+      };
+      data.notes.push(importedNote);
+      adoptShoppingNoteIfNeeded(importedNote);
       saveData();
       renderList();
     };
