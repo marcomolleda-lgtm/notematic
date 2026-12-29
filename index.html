@@ -984,6 +984,10 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
       <div class="nm-set-title">Tema</div>
       <div class="folder-chips" id="set-theme"></div>
     </div>
+    <div class="nm-set-row">
+      <div class="nm-set-title">Sonido de grabación</div>
+      <div class="folder-chips" id="set-recording-sound"></div>
+    </div>
   </div>
 </div>
 
@@ -1110,6 +1114,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     "Descripción":"Caption","Escribe la descripción...":"Write a caption...",
     "Papelera":"Trash","Las notas eliminadas se guardan 30 días y después se borran para siempre.":"Deleted notes are kept for 30 days and then permanently deleted.",
     "Vaciar papelera":"Empty trash","Ajustes":"Settings","Idioma":"Language","Tema":"Theme",
+    "Sonido de grabación":"Recording sound","Natural":"Natural","Menos eco":"Less echo","Anterior":"Previous",
     "Automático":"Automatic","Claro":"Light","Oscuro":"Dark","Español":"Spanish",
     /* dibujo */
     "¿Descartar el dibujo?":"Discard the drawing?","Seguir":"Keep editing","Dibujar sobre la foto":"Draw on photo",
@@ -3343,11 +3348,12 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     var t = clip.querySelector(".audio-time");
     if(t) t.setAttribute("data-t", formatTime(parseFloat(clip.getAttribute("data-duration")) || 0));
   }
-  // Volumen de las grabaciones hechas con la grabadora del móvil: salen bajas
-  // (unos -24 dB), así que al reproducirlas se les sube la ganancia hasta un
-  // nivel normal (~ -18 dB). El archivo guardado no se toca; la ganancia se
-  // mide una sola vez y se recuerda. Un limitador suave evita que los picos
-  // distorsionen.
+  // Volumen al reproducir: si una grabación salió baja, se le sube la
+  // ganancia hasta un nivel normal (~ -18 dB). El archivo guardado no se
+  // toca; la ganancia se mide una sola vez y se recuerda. Así la grabadora
+  // interna no necesita un nivelador automático mientras graba, que era
+  // una de las cosas que realzaban los graves y la reverberación de la sala.
+  // Un limitador suave evita que los picos distorsionen.
   var playCtx = null;
   function getPlayCtx(){
     if(!playCtx){
@@ -3394,7 +3400,6 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     });
   }
   function gainForRecord(record, id){
-    if(record.diag !== "grabadora-movil") return Promise.resolve(0);
     if(typeof record.gainDb === "number") return Promise.resolve(record.gainDb);
     return measureGainDb(record.blob).then(function(g){
       record.gainDb = g;
@@ -3464,7 +3469,58 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     }
     return "";
   }
-  // Procesado de la voz antes de grabarla (Web Audio). Cadena revisada tras
+  // Modo de sonido de la grabadora interna. «Menos eco» es el recomendado
+  // para voz grave con reverberación: pide al móvil reducción de ruido y
+  // aislamiento de voz, y usa una cadena sencilla. «Natural» usa la misma
+  // cadena sin esos efectos del móvil. «Anterior» conserva el procesado
+  // antiguo para poder comparar en el mismo teléfono.
+  function recordingSoundMode(){
+    try{
+      var mode = localStorage.getItem("notematic-recording-sound");
+      if(mode === "natural" || mode === "menos-eco" || mode === "anterior") return mode;
+    }catch(e){}
+    return "menos-eco";
+  }
+  function setRecordingSoundMode(mode){
+    try{ localStorage.setItem("notematic-recording-sound", mode); }catch(e){}
+  }
+  function makeDynamics(ctx, th, knee, ratio, att, rel){
+    var c = ctx.createDynamicsCompressor();
+    c.threshold.value = th; c.knee.value = knee; c.ratio.value = ratio;
+    c.attack.value = att; c.release.value = rel;
+    var g = ctx.createGain();
+    var kt = th + knee;
+    // Anula el «makeup» automático del compresor del navegador.
+    g.gain.value = Math.pow(10, (0.6 * (kt + (-kt) / ratio)) / 20);
+    c.connect(g);
+    return {input: c, output: g};
+  }
+  // Cadena natural: solo quita parte del grave de la sala, da un poco de
+  // claridad y protege los picos. Sin nivelador automático, sin reductor
+  // de «s», sin recorte de agudos y sin la compresión fuerte anterior,
+  // que levantaban la cola de reverberación entre palabras.
+  function buildNaturalVoiceChain(ctx, stream){
+    function bq(type, f, q, g){
+      var n = ctx.createBiquadFilter();
+      n.type = type; n.frequency.value = f;
+      if(q != null) n.Q.value = q;
+      if(g != null) n.gain.value = g;
+      return n;
+    }
+    var src = ctx.createMediaStreamSource(stream);
+    var hp = bq("highpass", 105, 0.7);
+    var low = bq("lowshelf", 250, null, -3);
+    var pres = bq("peaking", 3000, 0.9, 1.5);
+    var gain = ctx.createGain(); gain.gain.value = 1.5;
+    var cp = makeDynamics(ctx, -20, 20, 2, 0.01, 0.22);
+    var lm = makeDynamics(ctx, -3, 0, 12, 0.002, 0.08);
+    var dest = ctx.createMediaStreamDestination();
+    try{ dest.channelCount = 1; }catch(e){}
+    src.connect(hp); hp.connect(low); low.connect(pres); pres.connect(gain);
+    gain.connect(cp.input); cp.output.connect(lm.input); lm.output.connect(dest);
+    return dest.stream;
+  }
+  // Procesado anterior de la voz antes de grabarla (Web Audio). Cadena revisada tras
   // analizar una grabación real: sin realce de agudos (el micro casi no tiene
   // nada por encima de 9 kHz), compresión suave, reductor de "s" y "ch",
   // volumen final normal y salida en mono. Si algo falla, se graba sin procesar.
@@ -3479,14 +3535,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
       return n;
     }
     function dyn(th, knee, ratio, att, rel){
-      var c = ctx.createDynamicsCompressor();
-      c.threshold.value = th; c.knee.value = knee; c.ratio.value = ratio;
-      c.attack.value = att; c.release.value = rel;
-      var g = ctx.createGain();
-      var kt = th + knee;                       // fin de la zona suave
-      g.gain.value = Math.pow(10, (0.6 * (kt + (-kt) / ratio)) / 20);
-      c.connect(g);
-      return {input: c, output: g};
+      return makeDynamics(ctx, th, knee, ratio, att, rel);
     }
     var src = ctx.createMediaStreamSource(stream);
     var hp = bq("highpass", 90, 0.7);              // corta ruido/golpes graves
@@ -3595,25 +3644,26 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     if(discard || !chunks.length) return;
     var blob = new Blob(chunks, {type: mime});
     var id = uid();
-    idbStorePut(AUDIO_STORE, id, {id: id, blob: blob, mime: mime, duration: duration, createdAt: Date.now()})
+    idbStorePut(AUDIO_STORE, id, {id: id, blob: blob, mime: mime, duration: duration, createdAt: Date.now(), diag: "interna-" + (rec.mode || "menos-eco")})
       .then(function(){ insertAudioClip(id, duration); })
       .catch(function(){ alert(T("No se pudo guardar la grabación.")); });
   }
-  // Micrófono "limpio": se piden los efectos de llamada desactivados de forma
-  // estricta (exact), para que el móvil no use el modo llamada, que recorta los
-  // agudos a 8 kHz y deja la voz metálica. Si el móvil no admite alguna de
-  // estas peticiones, se vuelve al modo sencillo de antes.
-  function openMic(nsOn){
+  // Micrófono: se pide desactivar cancelación de eco y control automático
+  // de volumen de forma estricta (exact), para evitar el modo llamada que
+  // recorta los agudos y deja la voz metálica. La reducción de ruido y el
+  // aislamiento de voz solo se piden en el modo «Menos eco». Si el móvil no
+  // admite alguna petición estricta, se vuelve al modo sencillo.
+  function openMic(nsOn, voiceIsolationOn){
     var strict = {audio: {
       echoCancellation: {exact: false},
       autoGainControl: {exact: false},
       noiseSuppression: {exact: !!nsOn},
-      voiceIsolation: false,
+      voiceIsolation: !!voiceIsolationOn,
       channelCount: {ideal: 1},
       sampleRate: {ideal: 48000},
       sampleSize: {ideal: 16}
     }};
-    var plain = {audio: {echoCancellation: false, autoGainControl: false, noiseSuppression: !!nsOn, channelCount: 1}};
+    var plain = {audio: {echoCancellation: false, autoGainControl: false, noiseSuppression: !!nsOn, voiceIsolation: !!voiceIsolationOn, channelCount: 1}};
     return navigator.mediaDevices.getUserMedia(strict).catch(function(err){
       if(err && (err.name === "NotAllowedError" || err.name === "SecurityError")) throw err;
       return navigator.mediaDevices.getUserMedia(plain);
@@ -3633,17 +3683,24 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
       var AC = window.AudioContext || window.webkitAudioContext;
       if(AC){ ctx = new AC(); if(ctx.resume) ctx.resume(); }
     }catch(err){ ctx = null; }
-    // Sin cancelación de eco, control automático de volumen ni reducción de
-    // ruido del móvil (pensados para llamadas, dejan la voz con sonido "de
-    // lata"). Mono y 96 kbps: buena calidad de voz con archivos ligeros.
-    openMic(false).then(function(stream){
+    // Mono y 96 kbps: buena calidad de voz con archivos ligeros. El modo
+    // elegido en Ajustes decide si el móvil reduce ruido/eco y qué cadena
+    // de procesado se aplica antes de grabar.
+    var soundMode = recordingSoundMode();
+    rec.mode = soundMode;
+    openMic(soundMode === "menos-eco", soundMode === "menos-eco").then(function(stream){
       var mime = pickAudioMime();
       var opts = {audioBitsPerSecond: 96000};
       if(mime) opts.mimeType = mime;
       var recStream = stream;
       rec.ctx = null;
       if(ctx){
-        try{ recStream = buildVoiceChain(ctx, stream); rec.ctx = ctx; }
+        try{
+          recStream = soundMode === "anterior"
+            ? buildVoiceChain(ctx, stream)
+            : buildNaturalVoiceChain(ctx, stream);
+          rec.ctx = ctx;
+        }
         catch(err){ recStream = stream; try{ ctx.close(); }catch(e2){} }
       }
       var recorder;
@@ -4263,7 +4320,8 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
   function renderSettings(){
     var rows = [
       {el: "set-lang", cur: nmLangPref(), opts: [["auto", T("Automático")], ["es", "Español"], ["en", "English"]], fn: function(v){ if(v !== nmLangPref()) nmSetLang(v); }},
-      {el: "set-theme", cur: nmThemePref(), opts: [["auto", T("Automático")], ["light", T("Claro")], ["dark", T("Oscuro")]], fn: function(v){ nmApplyTheme(v); renderSettings(); }}
+      {el: "set-theme", cur: nmThemePref(), opts: [["auto", T("Automático")], ["light", T("Claro")], ["dark", T("Oscuro")]], fn: function(v){ nmApplyTheme(v); renderSettings(); }},
+      {el: "set-recording-sound", cur: recordingSoundMode(), opts: [["menos-eco", T("Menos eco")], ["natural", T("Natural")], ["anterior", T("Anterior")]], fn: function(v){ setRecordingSoundMode(v); renderSettings(); }}
     ];
     rows.forEach(function(r){
       var box = document.getElementById(r.el);
