@@ -1616,7 +1616,10 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
              (!featuredNote || n.id !== featuredNote.id);
     });
     folderNameEl.textContent = FN(folder.name, folder.isAll);
-    folderCountEl.textContent = notes.length + (shoppingNote ? 1 : 0) + (featuredNote ? 1 : 0);
+    // El contador es el de la carpeta abierta: Compras y la destacada se
+    // ven arriba en todas, pero solo cuentan si pertenecen a esta carpeta
+    // (folderNotes ya las incluye cuando es así, antes de filtrarlas).
+    folderCountEl.textContent = folderNotes.length;
 
     notesListEl.innerHTML = "";
     var topNotes = document.createElement("div");
