@@ -712,6 +712,7 @@ button{font-family:inherit;border:none;background:none;cursor:pointer;color:inhe
   border:none;width:12px;height:14px;margin:-7px 0 0 -6px;
   background:linear-gradient(90deg,#fff 0 4px,transparent 4px 8px,#fff 8px 12px);
 }
+.audio-download{flex-shrink:0;width:36px;height:36px;border:none;border-radius:50%;background:rgba(38,88,161,.16);color:var(--brand);font-size:18px;line-height:1;padding:0;cursor:pointer;}
 .audio-bar{flex:1;height:4px;border-radius:2px;background:rgba(38,88,161,.22);overflow:hidden;}
 .audio-fill{height:100%;width:0;background:var(--brand);}
 .audio-time{min-width:38px;text-align:right;font-size:14px;color:var(--brand);font-variant-numeric:tabular-nums;}
@@ -1100,7 +1101,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     "No hay notas en esta carpeta todavía. Pulsa + para crear la primera.":"No notes in this folder yet. Tap + to create the first one.",
     "Sin título":"Untitled","Leer más":"Read more"," (copia)":" (copy)","Reproducir":"Play",
     /* barra de formato */
-    "Insertar imagen":"Insert image","Grabar audio":"Record audio","Formato de texto":"Text format","Estilo de párrafo":"Paragraph style",
+    "Insertar imagen":"Insert image","Grabar audio":"Record audio","Descargar grabación":"Download recording","No se pudo descargar la grabación.":"Could not download the recording.","Formato de texto":"Text format","Estilo de párrafo":"Paragraph style",
     "Alineación":"Alignment","Resaltar texto":"Highlight text","Tamaño del texto":"Text size","Deshacer":"Undo","Rehacer":"Redo",
     "Negrita":"Bold","Cursiva":"Italic","Subrayado":"Underline","Tachado":"Strikethrough",
     "Pequeño":"Small","Normal":"Normal","Grande":"Large","Muy grande":"Extra large",
@@ -3331,7 +3332,8 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     el.innerHTML =
       '<button type="button" class="audio-play" aria-label="' + T("Reproducir") + '"></button>' +
       '<div class="audio-bar"><div class="audio-fill"></div></div>' +
-      '<span class="audio-time" data-t="' + formatTime(dur) + '"></span>';
+      '<span class="audio-time" data-t="' + formatTime(dur) + '"></span>' +
+      '<button type="button" class="audio-download" aria-label="' + T("Descargar grabación") + '" title="' + T("Descargar grabación") + '">\u2193</button>';
   }
   function hydrateAudioClips(root){
     var clips = root.querySelectorAll(".audio-clip");
@@ -3455,6 +3457,26 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     }).catch(function(){ alert(T("No se pudo reproducir la grabación.")); });
   }
   bodyInput.addEventListener("click", function(e){
+    var dl = e.target.closest ? e.target.closest(".audio-download") : null;
+    if(dl){
+      e.preventDefault();
+      var clipDl = dl.closest(".audio-clip");
+      var idDl = clipDl.getAttribute("data-audio-id");
+      idbStoreGet(AUDIO_STORE, idDl).then(function(record){
+        if(!record || !record.blob){ alert(T("No se encontró esta grabación.")); return; }
+        var mime = record.mime || record.blob.type || "audio/webm";
+        var ext = mime.indexOf("mp4") !== -1 ? "m4a" : (mime.indexOf("ogg") !== -1 ? "ogg" : (mime.indexOf("mpeg") !== -1 ? "mp3" : "webm"));
+        var d = new Date(record.createdAt || Date.now());
+        function pad(n){ return (n < 10 ? "0" : "") + n; }
+        var name = "notematic-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + "." + ext;
+        var urlDl = URL.createObjectURL(record.blob);
+        var a = document.createElement("a");
+        a.href = urlDl; a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(urlDl); }, 4000);
+      }).catch(function(){ alert(T("No se pudo descargar la grabación.")); });
+      return;
+    }
     var btn = e.target.closest ? e.target.closest(".audio-play") : null;
     if(!btn) return;
     e.preventDefault();
