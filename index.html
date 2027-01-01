@@ -1115,7 +1115,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     "Descripción":"Caption","Escribe la descripción...":"Write a caption...",
     "Papelera":"Trash","Las notas eliminadas se guardan 30 días y después se borran para siempre.":"Deleted notes are kept for 30 days and then permanently deleted.",
     "Vaciar papelera":"Empty trash","Ajustes":"Settings","Idioma":"Language","Tema":"Theme",
-    "Sonido de grabación":"Recording sound","Natural":"Natural","Menos eco":"Less echo","Anterior":"Previous",
+    "Sonido de grabación":"Recording sound","Natural":"Natural","Menos eco":"Less echo","Menos eco 2":"Less echo 2","Anterior":"Previous",
     "Automático":"Automatic","Claro":"Light","Oscuro":"Dark","Español":"Spanish",
     /* dibujo */
     "¿Descartar el dibujo?":"Discard the drawing?","Seguir":"Keep editing","Dibujar sobre la foto":"Draw on photo",
@@ -3499,7 +3499,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
   function recordingSoundMode(){
     try{
       var mode = localStorage.getItem("notematic-recording-sound");
-      if(mode === "natural" || mode === "menos-eco" || mode === "anterior") return mode;
+      if(mode === "natural" || mode === "menos-eco" || mode === "menos-eco-2" || mode === "anterior") return mode;
     }catch(e){}
     return "menos-eco";
   }
@@ -3521,7 +3521,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
   // claridad y protege los picos. Sin nivelador automático, sin reductor
   // de «s», sin recorte de agudos y sin la compresión fuerte anterior,
   // que levantaban la cola de reverberación entre palabras.
-  function buildNaturalVoiceChain(ctx, stream){
+  function buildNaturalVoiceChain(ctx, stream, variant){
     function bq(type, f, q, g){
       var n = ctx.createBiquadFilter();
       n.type = type; n.frequency.value = f;
@@ -3530,15 +3530,17 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
       return n;
     }
     var src = ctx.createMediaStreamSource(stream);
-    var hp = bq("highpass", 105, 0.7);
-    var low = bq("lowshelf", 250, null, -3);
-    var pres = bq("peaking", 3000, 0.9, 1.5);
-    var gain = ctx.createGain(); gain.gain.value = 1.5;
-    var cp = makeDynamics(ctx, -20, 20, 2, 0.01, 0.22);
+    var v2 = variant === "menos-eco-2";
+    var hp = bq("highpass", v2 ? 95 : 105, 0.7);
+    var low = bq("lowshelf", v2 ? 220 : 250, null, v2 ? -4 : -3);
+    var pres = bq("peaking", 3000, 0.9, v2 ? 0.5 : 1.5);
+    var air = bq("highshelf", 6000, null, v2 ? 1 : 0);
+    var gain = ctx.createGain(); gain.gain.value = v2 ? 1.35 : 1.5;
+    var cp = v2 ? makeDynamics(ctx, -18, 20, 1.6, 0.012, 0.28) : makeDynamics(ctx, -20, 20, 2, 0.01, 0.22);
     var lm = makeDynamics(ctx, -3, 0, 12, 0.002, 0.08);
     var dest = ctx.createMediaStreamDestination();
     try{ dest.channelCount = 1; }catch(e){}
-    src.connect(hp); hp.connect(low); low.connect(pres); pres.connect(gain);
+    src.connect(hp); hp.connect(low); low.connect(pres); pres.connect(air); air.connect(gain);
     gain.connect(cp.input); cp.output.connect(lm.input); lm.output.connect(dest);
     return dest.stream;
   }
@@ -3710,9 +3712,9 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     // de procesado se aplica antes de grabar.
     var soundMode = recordingSoundMode();
     rec.mode = soundMode;
-    openMic(soundMode === "menos-eco", soundMode === "menos-eco").then(function(stream){
+    openMic(soundMode === "menos-eco" || soundMode === "menos-eco-2", soundMode === "menos-eco" || soundMode === "menos-eco-2").then(function(stream){
       var mime = pickAudioMime();
-      var opts = {audioBitsPerSecond: 96000};
+      var opts = {audioBitsPerSecond: soundMode === "menos-eco-2" ? 128000 : 96000};
       if(mime) opts.mimeType = mime;
       var recStream = stream;
       rec.ctx = null;
@@ -3720,7 +3722,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
         try{
           recStream = soundMode === "anterior"
             ? buildVoiceChain(ctx, stream)
-            : buildNaturalVoiceChain(ctx, stream);
+            : buildNaturalVoiceChain(ctx, stream, soundMode);
           rec.ctx = ctx;
         }
         catch(err){ recStream = stream; try{ ctx.close(); }catch(e2){} }
@@ -4343,7 +4345,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     var rows = [
       {el: "set-lang", cur: nmLangPref(), opts: [["auto", T("Automático")], ["es", "Español"], ["en", "English"]], fn: function(v){ if(v !== nmLangPref()) nmSetLang(v); }},
       {el: "set-theme", cur: nmThemePref(), opts: [["auto", T("Automático")], ["light", T("Claro")], ["dark", T("Oscuro")]], fn: function(v){ nmApplyTheme(v); renderSettings(); }},
-      {el: "set-recording-sound", cur: recordingSoundMode(), opts: [["menos-eco", T("Menos eco")], ["natural", T("Natural")], ["anterior", T("Anterior")]], fn: function(v){ setRecordingSoundMode(v); renderSettings(); }}
+      {el: "set-recording-sound", cur: recordingSoundMode(), opts: [["menos-eco", T("Menos eco")], ["menos-eco-2", T("Menos eco 2")], ["natural", T("Natural")], ["anterior", T("Anterior")]], fn: function(v){ setRecordingSoundMode(v); renderSettings(); }}
     ];
     rows.forEach(function(r){
       var box = document.getElementById(r.el);
