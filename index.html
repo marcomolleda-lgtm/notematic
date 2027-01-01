@@ -926,7 +926,6 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
 </div>
 <input type="file" id="image-insert-gallery" accept="image/*" style="display:none;"/>
 <input type="file" id="image-insert-camera" accept="image/*" capture="environment" style="display:none;"/>
-<input type="file" id="audio-system-input" accept="audio/*" capture style="display:none;"/>
 
 <!-- ═══════ MODAL: ELEGIR/GESTIONAR CARPETAS (uso general, desde icono carpeta) ═══════ -->
 <!-- Sin botón "Cerrar": tocar fuera de la ventana la cierra. -->
@@ -984,10 +983,6 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     <div class="nm-set-row">
       <div class="nm-set-title">Tema</div>
       <div class="folder-chips" id="set-theme"></div>
-    </div>
-    <div class="nm-set-row">
-      <div class="nm-set-title">Sonido de grabación</div>
-      <div class="folder-chips" id="set-recording-sound"></div>
     </div>
   </div>
 </div>
@@ -3491,21 +3486,11 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     }
     return "";
   }
-  // Modo de sonido de la grabadora interna. «Menos eco» es el recomendado
-  // para voz grave con reverberación: pide al móvil reducción de ruido y
-  // aislamiento de voz, y usa una cadena sencilla. «Natural» usa la misma
-  // cadena sin esos efectos del móvil. «Anterior» conserva el procesado
-  // antiguo para poder comparar en el mismo teléfono.
-  function recordingSoundMode(){
-    try{
-      var mode = localStorage.getItem("notematic-recording-sound");
-      if(mode === "natural" || mode === "menos-eco" || mode === "menos-eco-2" || mode === "anterior") return mode;
-    }catch(e){}
-    return "menos-eco";
-  }
-  function setRecordingSoundMode(mode){
-    try{ localStorage.setItem("notematic-recording-sound", mode); }catch(e){}
-  }
+  // Ecualización definitiva de la grabadora interna («Menos eco 2»,
+  // elegida tras comparar grabaciones reales el 2027-01-01): pide al móvil
+  // reducción de ruido y aislamiento de voz. Ojo: grabar con auriculares
+  // Bluetooth conectados pasa el micrófono a modo llamada y estropea el
+  // sonido; hay que grabar con el micrófono del teléfono.
   function makeDynamics(ctx, th, knee, ratio, att, rel){
     var c = ctx.createDynamicsCompressor();
     c.threshold.value = th; c.knee.value = knee; c.ratio.value = ratio;
@@ -3521,35 +3506,6 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
   // claridad y protege los picos. Sin nivelador automático, sin reductor
   // de «s», sin recorte de agudos y sin la compresión fuerte anterior,
   // que levantaban la cola de reverberación entre palabras.
-  function buildNaturalVoiceChain(ctx, stream, variant){
-    function bq(type, f, q, g){
-      var n = ctx.createBiquadFilter();
-      n.type = type; n.frequency.value = f;
-      if(q != null) n.Q.value = q;
-      if(g != null) n.gain.value = g;
-      return n;
-    }
-    var src = ctx.createMediaStreamSource(stream);
-    var v2 = variant === "menos-eco-2";
-    var hp = bq("highpass", v2 ? 95 : 105, 0.7);
-    var low = bq("lowshelf", v2 ? 220 : 250, null, v2 ? -4 : -3);
-    var pres = bq("peaking", 3000, 0.9, v2 ? 0.5 : 1.5);
-    var air = bq("highshelf", 6000, null, v2 ? 1 : 0);
-    var gain = ctx.createGain(); gain.gain.value = v2 ? 1.35 : 1.5;
-    var cp = v2 ? makeDynamics(ctx, -18, 20, 1.6, 0.012, 0.28) : makeDynamics(ctx, -20, 20, 2, 0.01, 0.22);
-    var lm = makeDynamics(ctx, -3, 0, 12, 0.002, 0.08);
-    var dest = ctx.createMediaStreamDestination();
-    try{ dest.channelCount = 1; }catch(e){}
-    src.connect(hp); hp.connect(low); low.connect(pres); pres.connect(air); air.connect(gain);
-    gain.connect(cp.input); cp.output.connect(lm.input); lm.output.connect(dest);
-    return dest.stream;
-  }
-  // Procesado anterior de la voz antes de grabarla (Web Audio). Cadena revisada tras
-  // analizar una grabación real: sin realce de agudos (el micro casi no tiene
-  // nada por encima de 9 kHz), compresión suave, reductor de "s" y "ch",
-  // volumen final normal y salida en mono. Si algo falla, se graba sin procesar.
-  // Nota: el compresor del navegador sube solo el volumen para compensar
-  // ("makeup" automático); dyn() lo anula para controlar el nivel a mano.
   function buildVoiceChain(ctx, stream){
     function bq(type, f, q, g){
       var n = ctx.createBiquadFilter();
@@ -3558,50 +3514,18 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
       if(g != null) n.gain.value = g;
       return n;
     }
-    function dyn(th, knee, ratio, att, rel){
-      return makeDynamics(ctx, th, knee, ratio, att, rel);
-    }
     var src = ctx.createMediaStreamSource(stream);
-    var hp = bq("highpass", 90, 0.7);              // corta ruido/golpes graves
-    var lev = ctx.createGain();                    // nivelador automático (ver abajo)
-    var an = ctx.createAnalyser(); an.fftSize = 2048;
-    var low = bq("lowshelf", 250, null, -3);       // menos "cuerpo" grave
-    var pres = bq("peaking", 3000, 0.8, 2.5);      // claridad de la voz
-    var lp = bq("lowpass", 9500, 0.7);             // sin agudos donde solo hay ruido
-    // Reductor de "s" y "ch": se separa la señal en dos bandas (cruce a 4500 Hz)
-    // y solo la banda aguda pasa por un compresor rápido.
-    var dl = ctx.createDelay(0.05); dl.delayTime.value = 0.006; // compensa el retardo del compresor
-    var lo1 = bq("lowpass", 4500, 0.7071), lo2 = bq("lowpass", 4500, 0.7071);
-    var hi1 = bq("highpass", 4500, 0.7071), hi2 = bq("highpass", 4500, 0.7071);
-    var ds = dyn(-54, 6, 3.5, 0.001, 0.05);
-    var sum = ctx.createGain();
-    var cp = dyn(-24, 20, 2.5, 0.01, 0.25);        // iguala el volumen con suavidad
-    var makeup = ctx.createGain(); makeup.gain.value = 2.5;   // volumen general
-    var lm = dyn(-3, 0, 20, 0.002, 0.1);           // freno final de picos
+    var hp = bq("highpass", 95, 0.7);
+    var low = bq("lowshelf", 220, null, -4);
+    var pres = bq("peaking", 3000, 0.9, 0.5);
+    var air = bq("highshelf", 6000, null, 1);
+    var gain = ctx.createGain(); gain.gain.value = 1.55;
+    var cp = makeDynamics(ctx, -18, 20, 1.6, 0.012, 0.28);
+    var lm = makeDynamics(ctx, -3, 0, 12, 0.002, 0.08);
     var dest = ctx.createMediaStreamDestination();
     try{ dest.channelCount = 1; }catch(e){}
-    src.connect(hp); hp.connect(lev); hp.connect(an); lev.connect(low); low.connect(pres); pres.connect(lp);
-    lp.connect(dl); dl.connect(lo1); lo1.connect(lo2); lo2.connect(sum);
-    lp.connect(hi1); hi1.connect(hi2); hi2.connect(ds.input); ds.output.connect(sum);
-    sum.connect(cp.input); cp.output.connect(makeup); makeup.connect(lm.input); lm.output.connect(dest);
-    // Nivelador automático: mide el volumen medio de la voz (ignorando las
-    // pausas) y ajusta poco a poco la ganancia para que la grabación salga
-    // siempre al mismo nivel, hables más cerca o más lejos del micrófono.
-    var buf = new Float32Array(an.fftSize), levelDb = null, gainDb = 0, warm = 0;
-    var TARGET_DB = -26, GATE_DB = -50, MIN_GAIN = -8, MAX_GAIN = 24;
-    var timer = setInterval(function(){
-      if(ctx.state === "closed"){ clearInterval(timer); return; }
-      an.getFloatTimeDomainData(buf);
-      var sum = 0;
-      for(var i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-      var db = 20 * Math.log10(Math.sqrt(sum / buf.length) + 1e-9);
-      if(db < GATE_DB) return;                       // pausa: no se toca el nivel
-      warm++;
-      levelDb = (levelDb === null) ? db : levelDb + (db - levelDb) * (warm < 25 ? 0.25 : 0.05);
-      var want = Math.max(MIN_GAIN, Math.min(MAX_GAIN, TARGET_DB - levelDb));
-      gainDb += (want - gainDb) * 0.3;
-      lev.gain.setTargetAtTime(Math.pow(10, gainDb / 20), ctx.currentTime, 0.25);
-    }, 40);
+    src.connect(hp); hp.connect(low); low.connect(pres); pres.connect(air); air.connect(gain);
+    gain.connect(cp.input); cp.output.connect(lm.input); lm.output.connect(dest);
     return dest.stream;
   }
   function endRecordingCleanup(){
@@ -3707,22 +3631,18 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
       var AC = window.AudioContext || window.webkitAudioContext;
       if(AC){ ctx = new AC(); if(ctx.resume) ctx.resume(); }
     }catch(err){ ctx = null; }
-    // Mono y 96 kbps: buena calidad de voz con archivos ligeros. El modo
-    // elegido en Ajustes decide si el móvil reduce ruido/eco y qué cadena
-    // de procesado se aplica antes de grabar.
-    var soundMode = recordingSoundMode();
-    rec.mode = soundMode;
-    openMic(soundMode === "menos-eco" || soundMode === "menos-eco-2", soundMode === "menos-eco" || soundMode === "menos-eco-2").then(function(stream){
+    // Mono y 128 kbps, con reducción de ruido y aislamiento de voz del
+    // móvil y la ecualización definitiva de buildVoiceChain.
+    rec.mode = "menos-eco-2";
+    openMic(true, true).then(function(stream){
       var mime = pickAudioMime();
-      var opts = {audioBitsPerSecond: soundMode === "menos-eco-2" ? 128000 : 96000};
+      var opts = {audioBitsPerSecond: 128000};
       if(mime) opts.mimeType = mime;
       var recStream = stream;
       rec.ctx = null;
       if(ctx){
         try{
-          recStream = soundMode === "anterior"
-            ? buildVoiceChain(ctx, stream)
-            : buildNaturalVoiceChain(ctx, stream, soundMode);
+          recStream = buildVoiceChain(ctx, stream);
           rec.ctx = ctx;
         }
         catch(err){ recStream = stream; try{ ctx.close(); }catch(e2){} }
@@ -3748,44 +3668,6 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
       if(ctx){ try{ ctx.close(); }catch(e){} }
       alert(T("No se pudo acceder al micrófono. Revisa el permiso del navegador."));
     });
-  });
-  // Grabar con la grabadora del propio móvil (sonido completo, sin el
-  // recorte de agudos del micrófono del navegador). Al terminar, el audio vuelve
-  // a la nota como cualquier otra grabación.
-  var audioSystemInput = document.getElementById("audio-system-input");
-  function recordWithSystemApp(){
-    var sel = window.getSelection();
-    rec.range = (sel && sel.rangeCount && bodyInput.contains(sel.anchorNode)) ? sel.getRangeAt(0).cloneRange() : null;
-    audioSystemInput.value = "";
-    audioSystemInput.click();
-  }
-  audioSystemInput.addEventListener("change", function(){
-    var file = audioSystemInput.files && audioSystemInput.files[0];
-    if(!file) return;
-    var id = uid();
-    var mime = file.type || "audio/mp4";
-    function save(duration){
-      var record = {id: id, blob: file, mime: mime, duration: duration, createdAt: Date.now(), diag: "grabadora-movil"};
-      idbStorePut(AUDIO_STORE, id, record)
-        .then(function(){ insertAudioClip(id, duration); })
-        .catch(function(){ alert(T("No se pudo guardar la grabación.")); });
-    }
-    // La duración se lee del propio archivo
-    var url = URL.createObjectURL(file), probe = new Audio(), done = false;
-    function finish(d){
-      if(done) return; done = true;
-      URL.revokeObjectURL(url);
-      save(isFinite(d) && d > 0 ? d : 0);
-    }
-    probe.preload = "metadata";
-    probe.addEventListener("loadedmetadata", function(){
-      if(isFinite(probe.duration)) finish(probe.duration);
-      else { probe.currentTime = 1e9; }              // truco para archivos sin duración declarada
-    });
-    probe.addEventListener("durationchange", function(){ if(isFinite(probe.duration) && probe.duration > 0) finish(probe.duration); });
-    probe.addEventListener("error", function(){ finish(0); });
-    setTimeout(function(){ finish(0); }, 4000);
-    probe.src = url;
   });
   function stopBothRecorders(){
     if(rec.recorder && rec.recorder.state !== "inactive") rec.recorder.stop();
@@ -4344,8 +4226,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
   function renderSettings(){
     var rows = [
       {el: "set-lang", cur: nmLangPref(), opts: [["auto", T("Automático")], ["es", "Español"], ["en", "English"]], fn: function(v){ if(v !== nmLangPref()) nmSetLang(v); }},
-      {el: "set-theme", cur: nmThemePref(), opts: [["auto", T("Automático")], ["light", T("Claro")], ["dark", T("Oscuro")]], fn: function(v){ nmApplyTheme(v); renderSettings(); }},
-      {el: "set-recording-sound", cur: recordingSoundMode(), opts: [["menos-eco", T("Menos eco")], ["menos-eco-2", T("Menos eco 2")], ["natural", T("Natural")], ["anterior", T("Anterior")]], fn: function(v){ setRecordingSoundMode(v); renderSettings(); }}
+      {el: "set-theme", cur: nmThemePref(), opts: [["auto", T("Automático")], ["light", T("Claro")], ["dark", T("Oscuro")]], fn: function(v){ nmApplyTheme(v); renderSettings(); }}
     ];
     rows.forEach(function(r){
       var box = document.getElementById(r.el);
@@ -4396,7 +4277,6 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
         addMenuOption(T(isFeatNow ? "Nota destacada" : "Destacar nota"), function(){ setFeaturedNow(!isFeatNow); });
       }
       addMenuOption(T("No guardar cambios"), closeEditorToList);
-      addMenuOption(T("Grabar con la grabadora del móvil"), recordWithSystemApp);
       addMenuOption(T("Compartir"), shareCurrentNote);
       addMenuOption(T("Exportar"), exportCurrentNote);
       addMenuOption(T("Contar palabras"), showWordCount);
