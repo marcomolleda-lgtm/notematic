@@ -632,7 +632,7 @@ button{font-family:inherit;border:none;background:none;cursor:pointer;color:inhe
   padding:24px;
 }
 .modal-box{
-  background:#d8d5cb;
+  background:#eceae5;
   border-radius:var(--radius);
   box-shadow:var(--shadow);
   width:100%;max-width:380px;
@@ -725,7 +725,7 @@ button{font-family:inherit;border:none;background:none;cursor:pointer;color:inhe
 .audio-time{min-width:38px;text-align:right;font-size:14px;color:var(--brand);font-variant-numeric:tabular-nums;}
 .audio-time::before{content:attr(data-t);} /* el tiempo va como contenido generado: no se cuela en el texto de la nota */
 /* ── Ventana de grabación ── */
-#modal-new-note .modal-box{background:#d8d5cb;width:auto;max-width:92vw;padding:22px 20px 16px;}
+#modal-new-note .modal-box{background:#eceae5;width:auto;max-width:92vw;padding:22px 20px 16px;}
 .new-note-options{display:flex;gap:20px;}
 .new-note-option{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:none;padding:0;cursor:pointer;font:inherit;font-size:15px;color:var(--text);}
 .new-note-option img{height:64px;width:auto;display:block;filter:drop-shadow(2px 3px 2px var(--tab-shadow)) drop-shadow(2px 3px 2px var(--tab-shadow));}
@@ -4001,9 +4001,11 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
   var originalFolderId = null;
   var originalTitle = "";
   var originalBody = "";
+  var userEdited = false;
   var originalBodyHtml = "";
 
   function openEditor(noteId){
+    userEdited = false;
     pendingFeature = null;
     stopAudioPlayback();
     editingNoteId = noteId || null;
@@ -4183,7 +4185,7 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
   // cambios, aviso para guardar; si no, se sale directamente.
   function requestExit(){
     if(recordingActive) return; // no salir de la nota mientras se graba
-    var changed = titleInput.textContent !== originalTitle || getBodyText() !== originalBody || getBodyHTML() !== originalBodyHtml;
+    var changed = userEdited && (titleInput.textContent !== originalTitle || getBodyText() !== originalBody || getBodyHTML() !== originalBodyHtml);
     if(changed && hasContent()){
       modalSavePick.classList.remove("hidden");
     } else {
@@ -4191,6 +4193,8 @@ html[data-theme="dark"] .menu-option.danger,html[data-theme="dark"] .trash-btn.d
     }
   }
   document.getElementById("btn-back").addEventListener("click", requestExit);
+  titleInput.addEventListener("input", function(){ userEdited = true; });
+  bodyInput.addEventListener("input", function(){ userEdited = true; });
 
   // Historial: al abrir el editor se añade una entrada, para que el gesto de
   // retroceso del móvil (deslizar desde el borde) haga lo mismo que la flecha
